@@ -10,7 +10,7 @@ ENV DEBIAN_FRONTEND=noninteractive \
     PIPX_DEFAULT_PYTHON=python3 \
     EDITOR=nvim
 
-ARG NODE_VERSION=v24.22.1
+ARG NODE_VERSION=v24.22.2
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
@@ -79,7 +79,7 @@ RUN set -euo pipefail; \
     npm --version
 
 # ---- ast-grep structural search and code outlines ----
-ARG AST_GREP_VERSION=0.51.0
+ARG AST_GREP_VERSION=0.51.1
 # hadolint ignore=DL3059
 RUN --mount=type=cache,target=/root/.npm,sharing=locked \
     npm install -g --include=optional --allow-scripts="@ast-grep/cli" "@ast-grep/cli@${AST_GREP_VERSION}" \
@@ -105,7 +105,7 @@ RUN set -eu; \
     chmod +x /usr/local/bin/hadolint
 
 # ---- Prek (fast pre-commit alternative) ----
-ARG PREK_VERSION=v0.5.7
+ARG PREK_VERSION=v0.5.10
 RUN set -eu; \
     arch="$(dpkg --print-architecture)"; \
     case "$arch" in \
@@ -156,9 +156,9 @@ RUN --mount=type=cache,target=/root/.npm,sharing=locked \
     && \
     # Install pnpm/yarn directly from npm to avoid corepack's extra Yarn registry lookup.
     npm install -g \
-      pnpm@11.28.9 \
+      pnpm@11.28.11 \
       @yarnpkg/cli-dist@4.18.1 \
-      typescript@7.0.2 typescript-language-server@6.0.2 \
+      typescript@7.0.2 typescript-language-server@6.0.3 \
       vscode-langservers-extracted@4.10.0 \
       bash-language-server@5.8.1 \
       yaml-language-server@2.0.0 \
@@ -166,7 +166,7 @@ RUN --mount=type=cache,target=/root/.npm,sharing=locked \
       @taplo/cli@0.7.0 \
       hunkdiff@0.24.1 \
       prettier@3.9.10 \
-      eslint@10.13.0 \
+      eslint@10.14.0 \
       markdownlint-cli@0.50.0 \
       pyright@1.1.414 \
       \
@@ -179,14 +179,14 @@ RUN --mount=type=cache,target=/root/.npm,sharing=locked \
 # ---- Python toolchain + LSP + linters/formatters + Ansible ----
 RUN --mount=type=cache,target=/root/.cache/pip,sharing=locked \
     pipx install "python-lsp-server[all]==1.15.0" \
-    && pipx install "ruff==0.17.3" \
+    && pipx install "ruff==0.17.4" \
     && pipx install "black==26.10.1" \
     && pipx install "isort==9.0.2" \
-    && pipx install "mypy==2.4.0" \
+    && pipx install "mypy==2.4.1" \
     && pipx install "cmake-language-server==0.1.5" \
-    && pipx install --include-deps "ansible==14.5.0" \
-    && pipx install "ansible-lint==26.10.1" \
-    && pipx install "uv==0.13.6"
+    && pipx install --include-deps "ansible==14.6.0" \
+    && pipx install "ansible-lint==26.11.0" \
+    && pipx install "uv==0.13.7"
 
 # ---- Go LSP + linters/formatters ----
 ENV GOPATH=/opt/go

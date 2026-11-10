@@ -59,7 +59,8 @@ Use this instruction for future dependency refreshes:
   OpenCode 2.2.0 therefore requires a 2.2 host or the user's explicit mismatch
   override before sharing state with an older host installation.
 - When capturing noninteractive OpenCode output before running Ansible, redirect
-  OpenCode stdout to a separate file and then print that file. A focused probe
+  both stdout and stderr for every OpenCode invocation to separate files, then
+  print the captured version output. A focused probe
   showed `opencode --version` 2.1.0 changes the shared stdout pipe from blocking
   to non-blocking; a later Ansible command rejects that file descriptor. Normal
   isolated commands and the final combined smoke pass with separate capture.
@@ -167,3 +168,72 @@ Final image IDs:
 
 - `ocd:dev`: `sha256:f97f9bb8e021eaf534d10c1911c22628c45ace4d5fe7c7ac61169218c4dacbd2`
 - `pid:dev`: `sha256:c8880be6018fe912c00c138c7118a45d7a54b0857985a5ed8489169b29654c9b`
+
+## 2026-11-10 refresh
+
+Based on freshly fetched `origin/master` commit `72528af3`. The previous
+automation branch remains unmerged, so versions below compare with master.
+Scope remains the OpenCode and Pi Dockerfiles.
+
+Official sources checked: [npm](https://registry.npmjs.org/),
+[PyPI](https://pypi.org/), [Node distributions](https://nodejs.org/dist/index.json),
+and GitHub releases for [Prek](https://github.com/j178/prek/releases/tag/v0.5.10),
+[Hadolint](https://github.com/hadolint/hadolint/releases), and
+[RTK](https://github.com/rtk-ai/rtk/releases).
+
+| Component | Master | Selected |
+| --- | --- | --- |
+| pnpm | 11.28.9 | 11.28.11 |
+| typescript-language-server | 6.0.2 | 6.0.3 |
+| eslint | 10.13.0 | 10.14.0 |
+| @ast-grep/cli | 0.51.0 | 0.51.1 |
+| @opencode/cli | 2.2.0 | 2.2.7 |
+| ruff | 0.17.3 | 0.17.4 |
+| mypy | 2.4.0 | 2.4.1 |
+| ansible | 14.5.0 | 14.6.0 |
+| ansible-lint | 26.10.1 | 26.11.0 |
+| uv | 0.13.6 | 0.13.7 |
+| j178/prek | v0.5.7 | v0.5.10 |
+| Node.js | v24.22.1 | v24.22.2 |
+
+Other pins remain current within compatible release lines. Node stays on LTS
+major 24; package manager majors remain unchanged. CMake language server 0.1.5
+is retained because newer releases through 0.1.11 exclude Python 3.14. RTK
+0.52.0 remains the newest pre-1.0 version; latest 1.2.0 is beyond the documented
+license/CLI migration boundary. Dynamic installations remain unchanged in source.
+
+Reviewed the [OpenCode 2.2.7 changelog](https://github.com/anomalyco/opencode/blob/v2.2.7/CHANGELOG.md):
+direct AI SDK consumers must use `response.images[0]` and some SDK endpoints
+now return before plugins finish loading. These images install the CLI, but
+external integrations need separate compatibility checks. Host state sharing
+still requires the 2.2 series. Selected npm engines support Node 24.22.2;
+selected Python packages support Python 3.14.
+
+Both architectures' Hadolint, Prek and RTK assets were downloaded, archive layouts
+inspected, and available SHA-256 metadata/companions verified. Node x64/arm64
+URLs and checksum entries exist. OpenCode, ast-grep and Hunk native npm packages
+exist for both architectures. No required upstream asset or companion check
+failed. Dockerfiles fetch no raw tagged companion files. Evidence is retained
+in ignored `tmp/update-2026-11-10/`.
+
+Validation passed on amd64: both actual Docker builds and documented agent
+lookup startup checks; normal entrypoint host UID/GID, synthetic HOME, account
+lookup, sudo and Fish; all npm/pipx version assertions; YAML LSP initialize,
+symbols, formatting and shutdown; Ansible localhost `pong`; Hunk native CLI;
+RTK explicit-shell execution; Markdown lint, TypeScript compile/format, Python
+Ruff/Black/mypy, and ast-grep outline. Pi resolved dynamically to 1.5.1.
+Hadolint, prescribed ShellCheck/Fish checks, all 13 wrapper tests, and
+`git diff --check` passed.
+
+The first OpenCode smoke failed because stderr remained nonblocking before
+Ansible. Redirecting both streams for version and help invocations fixed the
+harness; the complete rerun passed without image changes. Capture stderr as
+well as stdout in future combined probes. Hunk's existing OpenTUI Node-engine
+warning remains; native CLI passed, Node extension export was not tested.
+ARM64 assets were checked, but no ARM64 runtime, authenticated model requests,
+or external plugins were tested.
+
+Final image IDs:
+
+- `ocd:dev`: `sha256:26fceb070a24e88b0e4ab9fdf9024582e98080482f1d0ce0416cf48c3951ed18`
+- `pid:dev`: `sha256:cbf0374dc17604de5b74f38904645acebe2a1915fe83dd35d35dcb3950f01c4d`
