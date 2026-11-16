@@ -21,18 +21,46 @@ class SharedAgentsTests(unittest.TestCase):
         self.env.update(HOME=str(self.home), PID_ENGINE="capture",
                         PID_CPUS="2", PID_MEMORY="1g")
 
-    def launch(self):
+    def launch(self, *arguments):
         script = '''
 function capture
     printf '%s\\0' $argv
 end
 source "$argv[1]"
-pid --shell
+pid $argv[2..-1]
 '''
         result = subprocess.run(["fish", "--no-config", "-c", script,
-                                 str(ROOT / "pi/pid.fish")], env=self.env,
+                                 str(ROOT / "pi/pid.fish"), *(arguments or ("--shell",))], env=self.env,
                                 cwd=self.root, capture_output=True, check=True)
         return result.stdout.decode().split("\0")[:-1]
+
+    def test_imported_prompts_are_explicit_and_mount_targets_are_host_owned(self):
+        source = self.home / ".config/opencode"
+        for name in ("skills", "commands", "agents"):
+            (source / name).mkdir(parents=True)
+        args = self.launch("--mode", "rpc")
+        self.assertEqual(args[args.index("pid-pi") + 1:], [
+            "--prompt-template", "/tmp/home/.pi/agent/prompts/opencode-commands",
+            "--prompt-template", "/tmp/home/.pi/agent/prompts/opencode-agents",
+            "--mode", "rpc",
+        ])
+        for name in ("skills/opencode", "prompts/opencode-commands", "prompts/opencode-agents"):
+            target = self.home / ".pi/agent" / name
+            self.assertTrue(target.is_dir())
+            self.assertEqual(target.stat().st_uid, os.getuid())
+        self.assertEqual(self.launch("--shell", "-c", "true")[-3:], ["fish", "-c", "true"])
+
+    def test_prompt_discovery_can_be_disabled(self):
+        (self.home / ".config/opencode/commands").mkdir(parents=True)
+        for flag in ("--no-prompt-templates", "-np"):
+            args = self.launch(flag)
+            self.assertEqual(args[args.index("pid-pi") + 1:], [flag])
+
+    def test_management_commands_keep_their_dispatch_position(self):
+        (self.home / ".config/opencode/commands").mkdir(parents=True)
+        for command in ("install", "remove", "uninstall", "update", "list", "config", "auth", "mcp"):
+            args = self.launch(command)
+            self.assertEqual(args[args.index("pid-pi") + 1:], [command])
 
     def test_missing_shared_folder_is_not_created_or_mounted(self):
         args = self.launch()

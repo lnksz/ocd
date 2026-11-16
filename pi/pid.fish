@@ -108,6 +108,7 @@ function pid --description "run Pi coding agent in Docker/Podman"
 
     # Optional mounts for provider auth and extra Pi config.
     set -l extra_mounts
+    set -l prompt_args
     if test -n "$external_git_dir"; and test -d "$external_git_dir"
         set extra_mounts $extra_mounts -v "$external_git_dir:$external_git_dir"
     end
@@ -126,6 +127,16 @@ function pid --description "run Pi coding agent in Docker/Podman"
         set -l parts (string split -m1 : -- $pair)
         set -l src $parts[1]
         if test -d "$src"
+            # Nested mounts in persistent Pi state must be created by the host
+            # user; otherwise Docker leaves root-owned directories behind.
+            if string match -q '/tmp/home/.pi/agent/*' -- "$parts[2]"
+                set -l target (string replace '/tmp/home/.pi/agent/' "$host_cfg/" -- "$parts[2]")
+                mkdir -p "$target"; or return 1
+            end
+            # Pi scans its default prompts directory non-recursively.
+            if string match -q '/tmp/home/.pi/agent/prompts/*' -- "$parts[2]"
+                set prompt_args $prompt_args --prompt-template "$parts[2]"
+            end
             set extra_mounts $extra_mounts -v $pair
             # Preserve shared skills linked into external dotfiles directories.
             if test "$parts[2]" = /tmp/home/.agents:ro
@@ -169,13 +180,18 @@ function pid --description "run Pi coding agent in Docker/Podman"
             set cmd_args
         end
     else
+        # Management commands must remain the first argument for Pi's dispatch.
+        if contains -- "$argv[1]" install remove uninstall update list config auth mcp; or \
+                contains -- --no-prompt-templates $argv; or contains -- -np $argv
+            set prompt_args
+        end
         set -l pi_wrapper 'set -uo pipefail
 trap : INT
 pi "$@"
 exec fish'
 
         set cmd bash
-        set cmd_args -c "$pi_wrapper" pid-pi $argv
+        set cmd_args -c "$pi_wrapper" pid-pi $prompt_args $argv
     end
 
     $engine run --rm -it \
