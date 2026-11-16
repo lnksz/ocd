@@ -12,6 +12,16 @@ Each agent is self-contained:
 
 Install all four Fish commands with `./install.sh`, or source a wrapper directly.
 
+The OpenCode, Pi, and Codex images use Ubuntu 26.10. `ox` inherits Docker's
+pinned OpenCode sandbox template, which supplies its OS and runtime; it remains
+on the upstream Ubuntu 26.04 base until Docker provides a newer template.
+
+The 26.10 images use Node 26 LTS and golangci-lint 2 for the current toolchain.
+Existing golangci-lint v1 configuration files need `golangci-lint migrate`.
+TypeScript stays on 6 because `typescript-language-server` requires its tsserver
+API. CMake's language server uses a private Python 3.13 interpreter; the system
+Python remains Ubuntu's version. Taplo includes its native language server.
+
 ## OpenCode
 
 ```fish

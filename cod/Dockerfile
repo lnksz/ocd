@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1.6
-FROM ubuntu:26.04
+FROM ubuntu:26.10
 
 ENV DEBIAN_FRONTEND=noninteractive \
     LANG=C.UTF-8 \
@@ -10,7 +10,7 @@ ENV DEBIAN_FRONTEND=noninteractive \
     PIPX_DEFAULT_PYTHON=python3 \
     EDITOR=nvim
 
-ARG NODE_VERSION=v24.20.0
+ARG NODE_VERSION=v26.13.1
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
@@ -32,7 +32,7 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
       # C/C++ toolchain extras
       gdb lldb \
       cmake ninja-build ccache \
-      clang clangd clang-format clang-tidy clang-tools \
+      clang clangd clang-format clang-tidy clang-tools libclang-rt-dev \
       \
       # Shell/YAML/Dockerfile/Markdown helpers & linters
       shellcheck shfmt \
@@ -52,7 +52,6 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
       bat git-delta eza tmux direnv \
     && ln -sf /usr/bin/fdfind /usr/local/bin/fd \
     && if command -v batcat >/dev/null 2>&1; then ln -sf "$(command -v batcat)" /usr/local/bin/bat; fi \
-    && if command -v bat >/dev/null 2>&1; then ln -sf "$(command -v bat)" /usr/local/bin/bat; fi \
     && apt-get clean \
     && if ! id _apt >/dev/null 2>&1; then useradd -r -u 42 -d /nonexistent -s /usr/sbin/nologin _apt; fi \
     && printf 'ALL ALL=(ALL) NOPASSWD:ALL\n' > /etc/sudoers.d/99-nopasswd \
@@ -106,7 +105,12 @@ RUN set -eu; \
 # ---- Prek ----
 ARG PREK_VERSION=v0.5.2
 RUN set -eu; \
-    archive="prek-x86_64-unknown-linux-gnu.tar.gz"; \
+    case "$(dpkg --print-architecture)" in \
+        amd64) prek_target=x86_64-unknown-linux-gnu ;; \
+        arm64) prek_target=aarch64-unknown-linux-gnu ;; \
+        *) echo "Unsupported arch for prek" >&2; exit 1 ;; \
+    esac; \
+    archive="prek-${prek_target}.tar.gz"; \
     url="https://github.com/j178/prek/releases/download/${PREK_VERSION}/${archive}"; \
     curl -fL --retry 6 --retry-delay 2 --retry-all-errors "$url" -o "/tmp/${archive}"; \
     curl -fL --retry 6 --retry-delay 2 --retry-all-errors "${url}.sha256" -o /tmp/prek.sha256; \
@@ -140,6 +144,7 @@ RUN set -eu; \
     rm -f /tmp/glab-release.json "/tmp/${asset_name}" /tmp/checksums.txt
 
 # ---- Codex + JS toolchain ----
+# TypeScript 6 retains the tsserver API required by typescript-language-server.
 ARG CODEX_VERSION=latest
 # hadolint ignore=DL3059
 RUN --mount=type=cache,target=/root/.npm,sharing=locked \
@@ -148,18 +153,34 @@ RUN --mount=type=cache,target=/root/.npm,sharing=locked \
     && npm install -g \
       pnpm@11.25.0 \
       @yarnpkg/cli-dist@4.18.0 \
-      typescript@7.0.2 typescript-language-server@6.0.0 \
+      typescript@6.0.3 typescript-language-server@6.0.0 \
       vscode-langservers-extracted@4.10.0 \
       bash-language-server@5.6.0 \
       yaml-language-server@1.24.0 \
       dockerfile-language-server-nodejs@0.15.0 \
-      @taplo/cli@0.7.0 \
       hunkdiff@0.21.0 \
       prettier@3.9.6 \
       eslint@10.9.1 \
       markdownlint-cli@0.49.1 \
       pyright@1.1.413 \
       @ansible/ansible-language-server@26.6.0
+
+# Use the native Taplo build: the npm package omits the language server.
+ARG TAPLO_VERSION=0.10.0
+RUN set -eu; \
+    case "$(dpkg --print-architecture)" in \
+        amd64) taplo_arch=x86_64; taplo_sha=8fe196b894ccf9072f98d4e1013a180306e17d244830b03986ee5e8eabeb6156 ;; \
+        arm64) taplo_arch=aarch64; taplo_sha=033681d01eec8376c3fd38fa3703c79316f5e14bb013d859943b60a07bccdcc3 ;; \
+        *) echo "Unsupported arch for Taplo" >&2; exit 1 ;; \
+    esac; \
+    curl -fL --retry 6 --retry-delay 2 --retry-all-errors \
+        "https://github.com/tamasfe/taplo/releases/download/${TAPLO_VERSION}/taplo-linux-${taplo_arch}.gz" \
+        -o /tmp/taplo.gz; \
+    printf '%s  %s\n' "$taplo_sha" /tmp/taplo.gz | sha256sum -c -; \
+    gzip -dc /tmp/taplo.gz > /usr/local/bin/taplo; \
+    chmod +x /usr/local/bin/taplo; \
+    rm -f /tmp/taplo.gz; \
+    taplo --version
 
 # ---- Python toolchain ----
 RUN --mount=type=cache,target=/root/.cache/pip,sharing=locked \
@@ -168,19 +189,29 @@ RUN --mount=type=cache,target=/root/.cache/pip,sharing=locked \
     && pipx install "black==26.5.1" \
     && pipx install "isort==9.0.1" \
     && pipx install "mypy==2.3.1" \
-    && pipx install "cmake-language-server==0.1.5" \
-    && pipx install "ansible==14.3.1" \
+    && pipx install --include-deps "ansible==14.3.1" \
     && pipx install "ansible-lint==26.8.0" \
-    && pipx install "uv==0.12.9"
+    && pipx install "uv==0.13.7"
+
+# CMake's server requires Python <3.14. Keep its interpreter private so the
+# system Python and other tools continue to use Ubuntu's supported version.
+# pygls 2 moved LanguageServer to a different module; this server uses the v1 API.
+ARG CMAKE_PYTHON_VERSION=3.13.18
+RUN UV_PYTHON_INSTALL_DIR=/opt/python uv python install --no-bin "${CMAKE_PYTHON_VERSION}" \
+    && pipx install --python "$(UV_PYTHON_INSTALL_DIR=/opt/python uv python find --managed-python "${CMAKE_PYTHON_VERSION}")" \
+        "cmake-language-server==0.1.11" \
+    && pipx inject --force cmake-language-server "pygls==1.3.1" \
+    && cmake-language-server --version
 
 # ---- Go toolchain ----
 ENV GOPATH=/opt/go
+ARG GOLANGCI_LINT_VERSION=v2.15.0
 RUN --mount=type=cache,target=/root/.cache/go-build,sharing=locked \
     --mount=type=cache,target=/opt/go/pkg/mod,sharing=locked \
     mkdir -p "$GOPATH" \
     && /usr/bin/go install golang.org/x/tools/gopls@latest \
     && /usr/bin/go install golang.org/x/tools/cmd/goimports@latest \
-    && /usr/bin/go install github.com/golangci/golangci-lint/cmd/golangci-lint@latest
+    && /usr/bin/go install "github.com/golangci/golangci-lint/v2/cmd/golangci-lint@${GOLANGCI_LINT_VERSION}"
 
 ENV PATH="/opt/go/bin:${PATH}"
 
