@@ -56,11 +56,11 @@ RUN --mount=type=cache,target=/root/.npm,sharing=locked \
 
 ARG HADOLINT_VERSION=v2.15.1
 ARG PREK_VERSION=v0.5.2
-ARG RTK_VERSION=v0.47.0
+ARG RTK_VERSION=v1.2.0
 RUN set -eu; \
     case "$(dpkg --print-architecture)" in \
       amd64) hadolint_arch=x86_64; target=x86_64-unknown-linux-gnu; rtk_target=x86_64-unknown-linux-musl ;; \
-      arm64) hadolint_arch=arm64; target=aarch64-unknown-linux-gnu; rtk_target=aarch64-unknown-linux-gnu ;; \
+      arm64) hadolint_arch=arm64; target=aarch64-unknown-linux-gnu; rtk_target=aarch64-unknown-linux-musl ;; \
       *) exit 1 ;; \
     esac; \
     curl -fL --retry 6 --retry-delay 2 --retry-all-errors \
@@ -76,13 +76,20 @@ RUN set -eu; \
     tar -xzf "/tmp/${archive}" -C /usr/local/bin --strip-components=1 --no-same-owner; \
     curl -fL --retry 6 --retry-delay 2 --retry-all-errors \
       "https://github.com/rtk-ai/rtk/releases/download/${RTK_VERSION}/rtk-${rtk_target}.tar.gz" -o /tmp/rtk.tar.gz; \
+    curl -fL --retry 6 --retry-delay 2 --retry-all-errors \
+      "https://github.com/rtk-ai/rtk/releases/download/$RTK_VERSION/checksums.txt" \
+      -o /tmp/rtk-checksums.txt; \
+    asset_name="rtk-$rtk_target.tar.gz"; \
+    expected_sha="$(grep "  $asset_name$" /tmp/rtk-checksums.txt | cut -d' ' -f1)"; \
+    printf '%s  %s\n' "$expected_sha" /tmp/rtk.tar.gz | sha256sum -c -; \
     tar -xzf /tmp/rtk.tar.gz -C /usr/local/bin rtk; \
     chmod +x /usr/local/bin/rtk; \
+    rtk --version; \
     install -d /usr/local/share/rtk; \
     curl -fL --retry 6 --retry-delay 2 --retry-all-errors \
       "https://raw.githubusercontent.com/rtk-ai/rtk/${RTK_VERSION}/hooks/opencode/rtk.ts" \
       -o /usr/local/share/rtk/opencode-rtk.ts; \
-    rm -f "/tmp/${archive}" /tmp/prek.sha256 /tmp/rtk.tar.gz
+    rm -f "/tmp/${archive}" /tmp/prek.sha256 /tmp/rtk.tar.gz /tmp/rtk-checksums.txt
 
 RUN --mount=type=cache,target=/root/.npm,sharing=locked \
     npm install -g \

@@ -149,20 +149,27 @@ RUN set -eu; \
     rm -f /tmp/glab-release.json "/tmp/${asset_name}" /tmp/checksums.txt
 
 # ---- RTK command-line tool ----
-ARG RTK_VERSION=v0.52.0
+ARG RTK_VERSION=v1.2.0
 RUN set -eu; \
     arch="$(dpkg --print-architecture)"; \
     case "$arch" in \
         amd64) rtk_target=x86_64-unknown-linux-musl ;; \
-        arm64) rtk_target=aarch64-unknown-linux-gnu ;; \
+        arm64) rtk_target=aarch64-unknown-linux-musl ;; \
         *) echo "Unsupported arch for rtk: $arch" >&2; exit 1 ;; \
     esac; \
     curl -fL --retry 6 --retry-delay 2 --retry-all-errors \
         "https://github.com/rtk-ai/rtk/releases/download/${RTK_VERSION}/rtk-${rtk_target}.tar.gz" \
         -o /tmp/rtk.tar.gz; \
+    curl -fL --retry 6 --retry-delay 2 --retry-all-errors \
+        "https://github.com/rtk-ai/rtk/releases/download/$RTK_VERSION/checksums.txt" \
+        -o /tmp/rtk-checksums.txt; \
+    asset_name="rtk-$rtk_target.tar.gz"; \
+    expected_sha="$(grep "  $asset_name$" /tmp/rtk-checksums.txt | cut -d' ' -f1)"; \
+    printf '%s  %s\n' "$expected_sha" /tmp/rtk.tar.gz | sha256sum -c -; \
     tar -xzf /tmp/rtk.tar.gz -C /usr/local/bin rtk; \
     chmod +x /usr/local/bin/rtk; \
-    rm -f /tmp/rtk.tar.gz
+    rtk --version; \
+    rm -f /tmp/rtk.tar.gz /tmp/rtk-checksums.txt
 
 # ---- opencode (adjust package name/version if needed) ----
 ARG OPENCODE_PKG=@opencode/cli
