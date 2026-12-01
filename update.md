@@ -38,9 +38,12 @@ Use this instruction for future dependency refreshes:
 - Keep Node on its existing LTS major and package managers on their existing
   major unless a migration has been checked. Inspect the newest stable release
   within that major, rather than only the npm `latest` tag.
-- Check PyPI `Requires-Python` against the image interpreter. Ubuntu 26.04 uses
-  Python 3.14; cmake-language-server 0.1.6 through 0.1.11 exclude it, so
-  retain 0.1.5.
+- Check PyPI bounds against the image interpreter. Ubuntu 26.10 uses Python
+  3.14; cmake-language-server 0.1.11 uses private Python 3.13.18 via uv.
+  Preserve injected pygls 1.3.1 because this server requires its v1 API.
+- Ansible 15 removes bundled `cyberark.pas` and `netapp.cloudmanager`
+  collections. Keep the latest 14.x until that collection migration is scoped;
+  a localhost ping alone cannot establish compatibility for user playbooks.
 - Prek has GNU Linux archives and `.sha256` companions for both `x86_64` and
   `aarch64`; select the target with `dpkg --print-architecture`.
 - Install Ansible with `pipx install --include-deps` to expose `ansible` and
@@ -51,22 +54,24 @@ Use this instruction for future dependency refreshes:
   here. Check an actual LSP initialize/document-symbol/formatting exchange.
   Upstream has no GitHub release at `2.0.0` or `v2.0.0`; use npm's `gitHead`
   to read the matching changelog instead of guessing tagged raw paths.
-- RTK 1.0 changes the default binary's license and removes `--ultra-compact`.
-  Retain 0.52.0 for this compatibility refresh; evaluate the 1.x migration
-  separately. Since 0.51, generic runners preserve argument boundaries: use
-  `rtk test --shell sh 'command && command'` for shell scripts.
+- RTK now uses the 1.x release line with musl archives and checksums for both
+  architectures. Smoke shell commands using `rtk bypass sh -c 'command'`.
 - OpenCode wrappers gate persistent state mounts by major/minor version.
-  OpenCode 2.2.0 therefore requires a 2.2 host or the user's explicit mismatch
-  override before sharing state with an older host installation.
+  OpenCode 2.4 requires a host in series 2.4 for shared state.
+- Keep TypeScript on 6.x while the language server needs its tsserver API.
+  Native Taplo 0.10.0 supplies the LSP omitted from its npm package.
+- OpenCode 2.4 stops reading GITHUB_TOKEN for Copilot authentication; use
+  COPILOT_GITHUB_TOKEN or OAuth. Version-range plugins can now update themselves;
+  exact version/commit pins remain stable. External plugins require their own
+  validation. Read the tagged upgrade notes for SDK and MCP changes.
 - When capturing noninteractive OpenCode output before running Ansible, redirect
   both stdout and stderr for every OpenCode invocation to separate files, then
   print the captured version output. A focused probe
   showed `opencode --version` 2.1.0 changes the shared stdout pipe from blocking
   to non-blocking; a later Ansible command rejects that file descriptor. Normal
   isolated commands and the final combined smoke pass with separate capture.
-- Hunk 0.24.1 supports Node >=22, but npm installs its OpenTUI peer 0.5.17,
-  which requests Node >=26.4. Verify Hunk's bundled native CLI on Node 24;
-  that check does not validate the Node-based OpenTUI extension export.
+- Hunk 0.25 removes the ineffective `--fast` flag; no repository invocation
+  uses it. Node 26.14.0 satisfies the OpenTUI Node >=26.4 requirement.
 
 ## 2026-10-27 refresh
 
@@ -237,3 +242,75 @@ Final image IDs:
 
 - `ocd:dev`: `sha256:26fceb070a24e88b0e4ab9fdf9024582e98080482f1d0ce0416cf48c3951ed18`
 - `pid:dev`: `sha256:cbf0374dc17604de5b74f38904645acebe2a1915fe83dd35d35dcb3950f01c4d`
+
+## 2026-12-01 refresh
+
+Based on freshly fetched master `e042e67`. Earlier refresh branches remain
+unmerged; the table compares with master. Scope remains the two Dockerfiles.
+
+| Component | Master | Selected |
+| --- | --- | --- |
+| NODE_VERSION | v26.13.1 | v26.14.0 |
+| AST_GREP_VERSION | 0.51.1 | 0.51.3 |
+| PREK_VERSION | v0.5.10 | v0.5.12 |
+| RTK_VERSION | v1.2.0 | v1.3.0 |
+| OPENCODE_VERSION | 2.3.0 | 2.4.3 |
+| pnpm | 11.28.11 | 11.29.0 |
+| @yarnpkg/cli-dist | 4.18.1 | 4.19.0 |
+| typescript-language-server | 6.0.3 | 6.1.0 |
+| hunkdiff | 0.24.1 | 0.25.0 |
+| prettier | 3.9.10 | 3.10.1 |
+| eslint | 10.14.0 | 10.16.0 |
+| markdownlint-cli | 0.50.0 | 0.50.1 |
+| ruff | 0.17.4 | 0.17.6 |
+| ansible-lint | 26.11.0 | 26.11.1 |
+| uv | 0.13.7 | 0.13.10 |
+
+Official sources checked: [npm registry](https://registry.npmjs.org/),
+[PyPI](https://pypi.org/), [Node distributions](https://nodejs.org/dist/index.json),
+[CPython tags](https://github.com/python/cpython/tags), and GitHub release
+metadata for Hadolint, Prek, RTK, Taplo and golangci-lint. Remaining pins are
+current within their compatible lines. Retained TypeScript 6.0.3 for tsserver,
+pygls 1.3.1 for CMake imports (latest 3.0.0), and latest Ansible 14.x (14.6.0):
+15.0.0 removes bundled cyberark.pas and netapp.cloudmanager collections.
+Private CMake Python 3.13.18, CMake server 0.1.11, native Taplo 0.10.0,
+Hadolint 2.15.1 and golangci-lint 2.15.0 remain current. Intentional dynamic
+Pi/GitLab/Go installs remain unchanged in source.
+
+Reviewed [OpenCode's tagged changelog](https://github.com/anomalyco/opencode/blob/v2.4.3/CHANGELOG.md)
+and [RTK 1.3.0 notes](https://github.com/rtk-ai/rtk/releases/tag/v1.3.0).
+OpenCode 2.4 changes Copilot token configuration, plugin updates, SDK loading,
+and MCP negotiation as recorded above; 2.4.3 improves CLI working-directory
+and OAuth handling. Shared state requires matching host series 2.4. RTK adds
+infrastructure filters and fixes output handling while retaining bypass shell
+execution. Selected npm engines support Node 26.14.0; Python bounds support
+the system/private interpreters. External integrations need separate validation.
+
+Downloaded both architectures' Hadolint, Prek and RTK assets, checked available
+release digests and checksum companions, and inspected archive layouts. Taplo
+hashes match the embedded Dockerfile hashes. Node x64/arm64 URLs and checksum
+entries exist; native OpenCode, Hunk and ast-grep npm packages exist for both
+architectures. No required upstream asset or path check failed; Dockerfiles fetch
+no tagged raw companion files. Evidence is retained in ignored
+`tmp/update-2026-12-01/`.
+
+Validation passed on amd64: Hadolint for both Dockerfiles; prescribed
+ShellCheck/Fish checks; all 10 OpenCode and 6 Pi wrapper tests; and
+`git diff --check`. Both actual Docker builds and documented agent lookup
+startup checks passed. Normal entrypoints validated host UID/GID, synthetic
+HOME, account lookup, sudo and Fish. OpenCode reports 2.4.3; dynamic Pi reports
+1.7.0. All npm/pipx main-package version assertions passed. System Python is
+3.14.8; private CMake interpreter startup passed. Both images completed YAML
+and TypeScript LSP initialize/symbols/format/shutdown, Ansible localhost `pong`,
+native Hunk startup, Markdown lint, TypeScript compile/format, Python
+Ruff/Black/mypy and ast-grep outline. OpenCode's RTK bypass shell check passed.
+The refreshed base rebuilt apt layers; both final builds completed successfully.
+
+No ARM64 runtime, authenticated model, external plugin, Hunk Node extension
+or existing persisted-state migration checks were performed. About 43 GB of
+host disk remains; no cleanup was performed.
+
+Final image IDs:
+
+- `ocd:dev`: `sha256:747b84a0fcf1a813edc1e3d88601d07b60c6f0e0cf9b0f97227b63bca4a1c341`
+- `pid:dev`: `sha256:997a9973b1d0a8e38654d73d7e3394f15cc62829c7d8e97e780aadf54c4035ff`

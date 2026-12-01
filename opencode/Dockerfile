@@ -10,7 +10,7 @@ ENV DEBIAN_FRONTEND=noninteractive \
     PIPX_DEFAULT_PYTHON=python3 \
     EDITOR=nvim
 
-ARG NODE_VERSION=v26.13.1
+ARG NODE_VERSION=v26.14.0
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
@@ -78,7 +78,7 @@ RUN set -euo pipefail; \
     npm --version
 
 # ---- ast-grep structural search and code outlines ----
-ARG AST_GREP_VERSION=0.51.1
+ARG AST_GREP_VERSION=0.51.3
 # hadolint ignore=DL3059
 RUN --mount=type=cache,target=/root/.npm,sharing=locked \
     npm install -g --include=optional --allow-scripts="@ast-grep/cli" "@ast-grep/cli@${AST_GREP_VERSION}" \
@@ -104,7 +104,7 @@ RUN set -eu; \
     chmod +x /usr/local/bin/hadolint
 
 # ---- Prek (fast pre-commit alternative) ----
-ARG PREK_VERSION=v0.5.10
+ARG PREK_VERSION=v0.5.12
 RUN set -eu; \
     arch="$(dpkg --print-architecture)"; \
     case "$arch" in \
@@ -148,7 +148,7 @@ RUN set -eu; \
     rm -f /tmp/glab-release.json "/tmp/${asset_name}" /tmp/checksums.txt
 
 # ---- RTK command-line tool ----
-ARG RTK_VERSION=v1.2.0
+ARG RTK_VERSION=v1.3.0
 RUN set -eu; \
     arch="$(dpkg --print-architecture)"; \
     case "$arch" in \
@@ -173,7 +173,7 @@ RUN set -eu; \
 # ---- opencode (adjust package name/version if needed) ----
 # TypeScript 6 retains the tsserver API required by typescript-language-server.
 ARG OPENCODE_PKG=@opencode/cli
-ARG OPENCODE_VERSION=2.3.0
+ARG OPENCODE_VERSION=2.4.3
 # hadolint ignore=DL3059
 RUN --mount=type=cache,target=/root/.npm,sharing=locked \
     npm install -g --allow-scripts="${OPENCODE_PKG}" "${OPENCODE_PKG}@${OPENCODE_VERSION}" \
@@ -181,17 +181,17 @@ RUN --mount=type=cache,target=/root/.npm,sharing=locked \
     && \
     # Install pnpm/yarn directly from npm to avoid corepack's extra Yarn registry lookup.
     npm install -g \
-      pnpm@11.28.11 \
-      @yarnpkg/cli-dist@4.18.1 \
-      typescript@6.0.3 typescript-language-server@6.0.3 \
+      pnpm@11.29.0 \
+      @yarnpkg/cli-dist@4.19.0 \
+      typescript@6.0.3 typescript-language-server@6.1.0 \
       vscode-langservers-extracted@4.10.0 \
       bash-language-server@5.8.1 \
       yaml-language-server@2.0.0 \
       dockerfile-language-server-nodejs@0.15.0 \
-      hunkdiff@0.24.1 \
-      prettier@3.9.10 \
-      eslint@10.14.0 \
-      markdownlint-cli@0.50.0 \
+      hunkdiff@0.25.0 \
+      prettier@3.10.1 \
+      eslint@10.16.0 \
+      markdownlint-cli@0.50.1 \
       pyright@1.1.414 \
       \
       # Ansible LSP (see note below)
@@ -220,13 +220,13 @@ RUN set -eu; \
 # ---- Python toolchain + LSP + linters/formatters + Ansible ----
 RUN --mount=type=cache,target=/root/.cache/pip,sharing=locked \
     pipx install "python-lsp-server[all]==1.15.0" \
-    && pipx install "ruff==0.17.4" \
+    && pipx install "ruff==0.17.6" \
     && pipx install "black==26.10.1" \
     && pipx install "isort==9.0.2" \
     && pipx install "mypy==2.4.1" \
     && pipx install --include-deps "ansible==14.6.0" \
-    && pipx install "ansible-lint==26.11.0" \
-    && pipx install "uv==0.13.7"
+    && pipx install "ansible-lint==26.11.1" \
+    && pipx install "uv==0.13.10"
 
 # CMake's server requires Python <3.14. Keep its interpreter private so the
 # system Python and other tools continue to use Ubuntu's supported version.
